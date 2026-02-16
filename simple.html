@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Phased Arrays Work — Simple Explainer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0d1117;
+    color: #d0d7de;
+    line-height: 1.65;
+  }
+
+  /* ---- Hero ---- */
+  .hero {
+    text-align: center;
+    padding: 36px 20px 20px;
+    background: linear-gradient(180deg, #161b22 0%, #0d1117 100%);
+    border-bottom: 1px solid #21262d;
+  }
+  .hero h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #58a6ff;
+  }
+  .hero p { color: #8b949e; font-size: 0.95rem; margin-top: 6px; }
+
+  /* ---- Sections ---- */
+  .section {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 28px 24px;
+  }
+  .section h2 {
+    font-size: 1.15rem;
+    color: #58a6ff;
+    margin-bottom: 10px;
+    border-left: 3px solid #58a6ff;
+    padding-left: 10px;
+  }
+  .section p, .section li { font-size: 0.9rem; color: #c9d1d9; }
+  .section ul { padding-left: 22px; margin: 8px 0; }
+  .section li { margin-bottom: 4px; }
+
+  .card {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 14px 0;
+  }
+
+  .highlight { color: #79c0ff; font-weight: 600; }
+  .warn      { color: #f0883e; }
+  .good      { color: #3fb950; }
+
+  code {
+    background: #1c2128;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: #79c0ff;
+  }
+
+  /* ---- Canvas row ---- */
+  .sim-row {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 16px 0;
+  }
+  .sim-box {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #21262d;
+    background: #0d1117;
+  }
+  .sim-box canvas { display: block; }
+  .sim-tag {
+    position: absolute;
+    top: 8px; left: 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 5px;
+    pointer-events: none;
+  }
+  .tag-r { background: rgba(240,136,62,.18); color: #f0883e; }
+  .tag-p { background: rgba(88,166,255,.15); color: #58a6ff; }
+
+  /* ---- Simple controls ---- */
+  .simple-ctrls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 10px 0;
+  }
+  .simple-ctrls label {
+    font-size: 0.82rem;
+    color: #8b949e;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .simple-ctrls input[type=range] {
+    width: 110px;
+    accent-color: #58a6ff;
+  }
+  .simple-ctrls .v { color: #58a6ff; min-width: 30px; font-size: 0.82rem; }
+  .btn-s {
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: #21262d;
+    color: #c9d1d9;
+    cursor: pointer;
+  }
+  .btn-s:hover { border-color: #58a6ff; color: #fff; }
+
+  /* ---- Equation ---- */
+  .eq {
+    text-align: center;
+    font-size: 1.1rem;
+    padding: 14px;
+    color: #79c0ff;
+    font-family: 'Cambria Math', 'Latin Modern Math', serif;
+    letter-spacing: 0.5px;
+  }
+
+  /* ---- Steps ---- */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+  }
+  .step {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .step .num {
+    display: inline-block;
+    width: 28px; height: 28px;
+    line-height: 28px;
+    border-radius: 50%;
+    background: #58a6ff22;
+    color: #58a6ff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+  }
+  .step .title { font-weight: 600; font-size: 0.85rem; margin-bottom: 4px; }
+  .step .desc  { font-size: 0.78rem; color: #8b949e; }
+
+  footer {
+    text-align: center;
+    padding: 24px;
+    font-size: 0.72rem;
+    color: #30363d;
+    border-top: 1px solid #21262d;
+  }
+  footer a { color: #58a6ff; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>📡 How Phased Arrays Work</h1>
+  <p>A simple visual explainer for classmates — no physics degree required!</p>
+</div>
+
+<!-- ===== SECTION 1: What is this? ===== -->
+<div class="section">
+  <h2>What's the problem?</h2>
+  <div class="card">
+    <p>Your <span class="warn">normal Wi-Fi router</span> sends signal in <strong>every direction equally</strong> — like tossing a stone into a pond. Most of that energy is wasted on walls, ceiling, floor.</p>
+    <p style="margin-top:8px">A <span class="good">phased-array router</span> uses <strong>many small antennas</strong> working together. By carefully timing each antenna, they combine their waves so the signal becomes a <strong>focused beam</strong> aimed right at your device.</p>
+  </div>
+</div>
+
+<!-- ===== SECTION 2: The key equation ===== -->
+<div class="section">
+  <h2>The one equation you need</h2>
+  <div class="card">
+    <div class="eq">wave = sin( k · r − ω · t + φ )</div>
+    <ul>
+      <li><code>r</code> = distance from the antenna to a point in the room</li>
+      <li><code>k</code> = how "tight" the ripples are (related to frequency)</li>
+      <li><code>ω·t</code> = makes the ripples move outward over time</li>
+      <li><code>φ</code> = <span class="highlight">the secret ingredient</span> — a tiny delay added to each antenna so their peaks line up in one direction</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ===== SECTION 3: How it works in steps ===== -->
+<div class="section">
+  <h2>How beamforming works — 3 steps</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="num">1</div>
+      <div class="title">Many small antennas</div>
+      <div class="desc">Line up 8 (or more) identical antenna elements in a row.</div>
+    </div>
+    <div class="step">
+      <div class="num">2</div>
+      <div class="title">Add tiny delays (φ)</div>
+      <div class="desc">Each antenna fires slightly after the previous one. This tilts the combined wave.</div>
+    </div>
+    <div class="step">
+      <div class="num">3</div>
+      <div class="title">Waves add up!</div>
+      <div class="desc"><span class="good">Constructive interference</span> makes a strong beam forward. <span class="warn">Destructive interference</span> cancels energy sideways.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SECTION 4: Live demo ===== -->
+<div class="section">
+  <h2>See it live — interactive demo</h2>
+  <p>Left = normal router (1 antenna). Right = phased array. The dashed line is a <strong>concrete wall</strong>. Notice how the beam punches through!</p>
+
+  <div class="sim-row">
+    <div class="sim-box">
+      <canvas id="c1" width="380" height="220"></canvas>
+      <div class="sim-tag tag-r">Normal Router</div>
+    </div>
+    <div class="sim-box">
+      <canvas id="c2" width="380" height="220"></canvas>
+      <div class="sim-tag tag-p">Phased Array</div>
+    </div>
+  </div>
+
+  <div class="simple-ctrls">
+    <label>Sources <input type="range" id="sN" min="1" max="16" value="8"><span class="v" id="vN">8</span></label>
+    <label>Steer <input type="range" id="sA" min="-45" max="45" value="0"><span class="v" id="vA">0°</span></label>
+    <label>Speed <input type="range" id="sS" min="1" max="30" value="10" step="1"><span class="v" id="vS">1.0×</span></label>
+    <button class="btn-s" id="bp">⏸ Pause</button>
+  </div>
+</div>
+
+<!-- ===== SECTION 5: Key takeaways ===== -->
+<div class="section">
+  <h2>Key takeaways</h2>
+  <div class="card">
+    <ul>
+      <li><strong>More antennas = sharper beam.</strong> Try dragging "Sources" from 2 to 16 above.</li>
+      <li><strong>Steering is free.</strong> Change the delay pattern and the beam swings — no moving parts!</li>
+      <li><strong>Walls still absorb energy</strong>, but a focused beam starts with so much more power in one direction that usable signal survives on the other side.</li>
+      <li>This is the same tech behind <span class="highlight">5G mmWave, Wi-Fi 6E/7, Starlink, and radar</span>.</li>
+    </ul>
+  </div>
+</div>
+
+<footer>
+  <a href="index.html">← Full interactive playground</a> · Made for learning
+</footer>
+
+<!-- ===== SIMULATION ===== -->
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const W = 380, H = 220, SW = 190, SH = 110;
+const c1 = $('c1'), x1 = c1.getContext('2d');
+const c2 = $('c2'), x2 = c2.getContext('2d');
+const b1 = x1.createImageData(SW, SH);
+const b2 = x2.createImageData(SW, SH);
+const tc = document.createElement('canvas');
+tc.width = SW; tc.height = SH;
+const tx = tc.getContext('2d');
+
+/* -- inferno LUT -- */
+const L = new Uint8Array(256*3);
+{
+  const s=[[0,0,0,4],[.15,20,4,54],[.3,72,12,104],[.45,140,30,100],[.6,200,60,40],[.75,240,130,20],[.88,252,200,40],[1,252,252,164]];
+  for(let i=0;i<256;i++){const f=i/255;let si=0;for(let j=1;j<s.length;j++){if(s[j][0]>=f){si=j-1;break;}}
+  const[f0,r0,g0,b0]=s[si],[f1,r1,g1,b1]=s[si+1],p=(f-f0)/(f1-f0);
+  L[i*3]=r0+(r1-r0)*p;L[i*3+1]=g0+(g1-g0)*p;L[i*3+2]=b0+(b1-b0)*p;}
+}
+
+let nSrc=8,steer=0,spd=1,paused=false,t=0;
+const wallX=60,attn=0.2,wl=6,spread=30;
+
+function field(buf,sx,sy,ph,wt){
+  const k=2*Math.PI/wl,d=buf.data;
+  for(let py=0;py<SH;py++){const y=(1-py/SH)*100;
+    for(let px=0;px<SW;px++){const xp=(px/SW)*100;
+      let f=0;for(let s=0;s<sx.length;s++){const dx=xp-sx[s],dy=y-sy[s];let r=Math.sqrt(dx*dx+dy*dy);if(r<.5)r=.5;f+=Math.sin(k*r-wt+ph[s])/Math.sqrt(r);}
+      if(xp>wallX)f*=attn;
+      const idx=Math.max(0,Math.min(255,((f/1.8+1)*127.5)|0)),o=(py*SW+px)*4;
+      d[o]=L[idx*3];d[o+1]=L[idx*3+1];d[o+2]=L[idx*3+2];d[o+3]=255;
+    }}
+}
+function overlay(ctx,sx,sy,cw,ch){
+  const wx=(wallX/100)*cw;
+  ctx.setLineDash([5,3]);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(wx,0);ctx.lineTo(wx,ch);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='9px sans-serif';ctx.fillText('Wall',wx+3,12);
+  for(let i=0;i<sx.length;i++){const px=(sx[i]/100)*cw,py=(1-sy[i]/100)*ch;
+    ctx.beginPath();ctx.arc(px,py,sx.length>1?2.5:4,0,6.283);ctx.fillStyle='#58a6ff';ctx.fill();}
+}
+function draw(ctx,buf,sx,sy){
+  tx.putImageData(buf,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(tc,0,0,W,H);overlay(ctx,sx,sy,W,H);
+}
+function mkPhased(){
+  const n=nSrc,cx=20,cy=50,k=2*Math.PI/wl,th=steer*Math.PI/180,d=n>1?spread/(n-1):0;
+  const sx=[],sy=[],ph=[];
+  for(let i=0;i<n;i++){sx.push(cx);sy.push(n>1?cy+spread*(i/(n-1)-.5):cy);ph.push(-k*d*(i-(n-1)/2)*Math.sin(th));}
+  return{sx,sy,ph};
+}
+function loop(){
+  if(!paused){t+=spd;const wt=t*(2*Math.PI/30);
+    field(b1,[20],[50],[0],wt);draw(x1,b1,[20],[50]);
+    const p=mkPhased();field(b2,p.sx,p.sy,p.ph,wt);draw(x2,b2,p.sx,p.sy);}
+  requestAnimationFrame(loop);
+}
+
+$('sN').oninput=function(){nSrc=+this.value;$('vN').textContent=nSrc;};
+$('sA').oninput=function(){steer=+this.value;$('vA').textContent=steer+'°';};
+$('sS').oninput=function(){spd=+this.value/10;$('vS').textContent=spd.toFixed(1)+'×';};
+$('bp').onclick=function(){paused=!paused;this.textContent=paused?'▶ Play':'⏸ Pause';};
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
